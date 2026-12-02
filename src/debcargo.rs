@@ -9,16 +9,16 @@ use anyhow::Result;
 use crate::util;
 
 /// Reports filtered output on success and preserves full diagnostics on failure.
-pub fn run_command(command: &mut Command, operation: &str, show_fixmes: bool) -> Result<()> {
+pub fn run_command(command: &mut Command, operation: &str) -> Result<()> {
     let output = util::run_command(command, operation)?;
     for stream in [&output.stdout, &output.stderr] {
-        eprint!("{}", filter_output(stream, show_fixmes));
+        eprint!("{}", filter_output(stream));
     }
     Ok(())
 }
 
-/// Removes known progress and repair advice, optionally retaining the FIXME list.
-fn filter_output(output: &[u8], show_fixmes: bool) -> String {
+/// Removes routine progress, the staging FIXME list, and repair advice.
+fn filter_output(output: &[u8]) -> String {
     let mut filtered = String::new();
     let mut in_fixme_report = false;
     for line in String::from_utf8_lossy(output).lines() {
@@ -42,7 +42,7 @@ fn filter_output(output: &[u8], show_fixmes: bool) -> String {
             continue;
         }
         if text == "To fix, try combinations of the following:"
-            || (!show_fixmes && text == "FIXME found in the following files.")
+            || text == "FIXME found in the following files."
         {
             in_fixme_report = true;
             continue;

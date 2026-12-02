@@ -47,7 +47,6 @@ pub fn generate_package(
     destination: &Path,
     keep_staging: bool,
     mode: GenerationMode,
-    show_fixmes: bool,
 ) -> Result<GeneratedPackage> {
     let stage = tempfile::Builder::new()
         .disable_cleanup(keep_staging)
@@ -78,7 +77,7 @@ pub fn generate_package(
     };
     write_staged_config(&package.config, stage.path())?;
     prepare_changelog(package, &overlay.join("changelog"), mode)?;
-    run_debcargo(stage.path(), &source, package, show_fixmes)?;
+    run_debcargo(stage.path(), &source, package)?;
     restore_deferred_series(&source.join("debian/patches"), &deferred_series)?;
     validate_debcargo_output(
         stage,
@@ -144,12 +143,7 @@ fn restore_deferred_series(patches: &Path, deferred_series: &str) -> Result<()> 
 }
 
 /// Runs final debcargo generation for one exact selected release.
-fn run_debcargo(
-    stage: &Path,
-    source: &Path,
-    package: &ResolvedPackage,
-    show_fixmes: bool,
-) -> Result<()> {
+fn run_debcargo(stage: &Path, source: &Path, package: &ResolvedPackage) -> Result<()> {
     let mut command = Command::new("debcargo");
     command
         .arg("package")
@@ -169,7 +163,7 @@ fn run_debcargo(
         // Registry normalization uses the isolated extracted tree's target directory.
         command.env_remove("CARGO_TARGET_DIR");
     }
-    debcargo::run_command(&mut command, "debcargo package", show_fixmes)
+    debcargo::run_command(&mut command, "debcargo package")
 }
 
 /// Validates staged source identity, Cargo identity, essential packaging, and orig naming.

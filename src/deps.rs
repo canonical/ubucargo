@@ -250,7 +250,6 @@ pub fn run(args: DepArgs, crates_io_api: &str) -> Result<bool> {
                 Path::new(&resolved.source_name),
                 args.keep_staging,
                 generate::GenerationMode::Full,
-                false,
             )?;
             (
                 control::read_dependency_sections(&generated.source, &architecture)?,

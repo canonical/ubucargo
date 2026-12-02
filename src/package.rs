@@ -26,7 +26,7 @@ use crate::{
     },
     source::{
         acquire_old_orig, acquire_package, read_top_patch,
-        tree::{TreePlan, build_source_plan, scan_tree},
+        tree::{TreeNode, TreePlan, build_source_plan, scan_tree},
         write_package,
     },
     util::{copy_tree, extract_tree, files_differ, require_absent, resolve_path, run_command},
@@ -224,7 +224,7 @@ pub fn run(args: PackageArgs, crates_io_api: &str) -> Result<()> {
     } else {
         None
     };
-    let generated = generate_package(&resolved, &destination, args.keep_staging, mode, true)?;
+    let generated = generate_package(&resolved, &destination, args.keep_staging, mode)?;
     // Capture debcargo's raw control before Ubuntu adjustments so a
     // matching imported control can establish ownership during migration.
     let raw_control = if mode == GenerationMode::Full {
@@ -303,6 +303,9 @@ pub fn run(args: PackageArgs, crates_io_api: &str) -> Result<()> {
         } else {
             None
         };
+        if mode == GenerationMode::Full {
+            report_fixmes(&package.root)?;
+        }
         write_package(package, &overrides, mutable_orig)?;
     }
     Ok(())
@@ -528,11 +531,39 @@ impl UpdatePlan {
     }
 }
 
+/// Reports FIXME markers in the packaging files selected for the destination.
+fn report_fixmes(root: &Path) -> Result<()> {
+    let debian = root.join("debian");
+    let mut reported = false;
+    for (path, node) in scan_tree(&debian, None)? {
+        if !matches!(node, TreeNode::File(_)) || path.to_string_lossy().ends_with(".debcargo.hint")
+        {
+            continue;
+        }
+        let file = debian.join(&path);
+        let contents = fs::read(&file).with_context(|| format!("read {}", file.display()))?;
+        if contents
+            .windows(b"FIXME".len())
+            .any(|bytes| bytes == b"FIXME")
+        {
+            if !reported {
+                eprintln!("FIXME found in the following files.");
+                reported = true;
+            }
+            eprintln!("\t •  debian/{}", path.display());
+        }
+    }
+    Ok(())
+}
+
 /// Initializes and writes the generated package at the resolved destination.
 fn create_new(root: &Path, config: &PackageConfig, generated: &GeneratedPackage) -> Result<()> {
     let parent = root.parent().context("package root has no parent")?;
     match generated.mode {
-        GenerationMode::Full => initialize_package(&generated.source, config)?,
+        GenerationMode::Full => {
+            initialize_package(&generated.source, config)?;
+            report_fixmes(&generated.source)?;
+        }
         GenerationMode::Prepare => initialize_prepared_package(&generated.source, config)?,
     }
 
