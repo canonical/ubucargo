@@ -77,7 +77,13 @@ pub fn run(args: ExportArgs) -> Result<()> {
         args.overwrite,
     )?;
     println!("Exported {crate_name} to {}", destination.display());
-    println!("Use repackage.sh in debcargo-conf to finish packaging.");
+    let mut command = format!("REALVER={version} ./update.sh {crate_name}");
+    if config.semver_suffix {
+        let (_, suffix) = source_name.rsplit_once('-').unwrap();
+        command.push(' ');
+        command.push_str(suffix);
+    }
+    println!("From the debcargo-conf root, run\n  {command}");
     Ok(())
 }
 

@@ -1,6 +1,7 @@
 //! Command-line interface for creating and updating Ubuntu Rust source packages.
 
 mod apt;
+mod build;
 mod cargo;
 mod changelog;
 mod config;
@@ -40,6 +41,9 @@ struct Cli {
 /// Operations supported by the current Ubucargo release.
 #[derive(Subcommand)]
 enum Command {
+    /// Build a Debian source package and optionally run autopkgtest.
+    Build(build::BuildArgs),
+
     /// Export maintained packaging into a debcargo-conf repository.
     DebianExport(debian_export::ExportArgs),
 
@@ -54,6 +58,7 @@ enum Command {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
+        Command::Build(args) => build::run(args).map(|()| ExitCode::SUCCESS),
         Command::DebianExport(args) => debian_export::run(args).map(|()| ExitCode::SUCCESS),
         Command::Deps(args) => deps::run(args, &cli.crates_io_api).map(|unsatisfied| {
             if unsatisfied {

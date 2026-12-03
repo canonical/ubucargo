@@ -62,6 +62,8 @@ cargo install debcargo --version '^2.8.2' --locked
 
 Ubucargo follows the installed debcargo's behavior, so generated output can vary between versions. See [debcargo compatibility](docs/package.md#debcargo-compatibility) for details.
 
+For `ubucargo build`, install `sbuild` and set up its unshare backend. For `--test`, install `autopkgtest` with the unshare backend. Testing with local dependency debs also uses `apt-ftparchive` from `apt-utils`.
+
 Debian sources and dependency environments additionally require the `debian-archive-keyring` package to be installed.
 
 ### Install ubucargo
@@ -78,22 +80,23 @@ Ubucargo writes changelog entries with `dch` without reading devscripts configur
 
 ## Typical workflow
 
-Ubucargo prepares source packages, but it doesn't build them. For example:
+To prepare and build a package for the Ubuntu development series:
 
 ```sh
 ubucargo deps serde      # Check the dependencies against the current Ubuntu development series
 ubucargo package serde   # Create ./rust-serde and its orig tarball
 cd rust-serde
-grep -rn FIXME debian/   # Find details that debcargo couldn't fill in
+ubucargo build --test    # Build and test the package
 ```
 
-Ubucargo hides debcargo's FIXME summary, so search the generated files for `FIXME` yourself. After reviewing and editing the files in `debian/`, use `sbuild` and `autopkgtest` to build and test the package. See [Building and testing packages](https://ubuntu.com/project/docs/contributors/building/) in the Ubuntu project documentation. Your edits are preserved when you run `ubucargo package` again.
+For unshare setup, see [Building and testing packages](https://ubuntu.com/project/docs/contributors/building/) in the Ubuntu project documentation. Your edits are preserved when you run `ubucargo package` again.
 
 ## Commands
 
 | Command | Purpose | Detailed specification |
 | --- | --- | --- |
 | `ubucargo package` | Create or update a source package | [`docs/package.md`](docs/package.md) |
+| `ubucargo build` | Build a source tree and optionally run its tests | [Build options](#build) |
 | `ubucargo deps` | Inspect dependency candidates | [`docs/deps.md`](docs/deps.md) |
 | `ubucargo debian-export` | Export packaging into debcargo-conf | [`docs/debian-export.md`](docs/debian-export.md) |
 
@@ -123,6 +126,25 @@ ubucargo package serde
 A fresh `--prepare-only` tree contains upstream source, `debian/debcargo.toml`, the changelog, source format, and any `auto` patches. Run `ubucargo package` inside it after porting patches to generate the remaining packaging and ownership manifest. On existing packages, preparation retains maintained packaging and hints. Since `deps` reads the existing control files, full packaging generation would be needed to bring them up to date.
 
 See [`docs/package.md`](docs/package.md) for full behavior and options.
+
+### `build`
+
+```console
+ubucargo build [PACKAGE-DIR] [--suite SUITE] [--test] [--extra-packages DEB...]
+```
+
+Run inside a Debian source tree or specify its directory. Start with a clean source tree and place any required orig tarball beside it. Ubucargo uses sbuild's unshare backend to build architecture-dependent and independent binaries for the native architecture. Build products go in the package's parent directory. The target defaults to the current Ubuntu development series. Select another Ubuntu series with `--suite noble`, or Debian with `--suite debian:unstable`.
+
+Use `--test` to run autopkgtest on the built binaries in a fresh unshare testbed for the target suite and architecture. Ubucargo reads the standard sbuild output names, `<source>_<version>.dsc` and `<source>_<version>_<arch>.changes` (with the Debian epoch omitted). A build or test failure exits with status 2. Autopkgtest's skipped-test, flaky-only failure, and no-tests outcomes are reported and allow the command to succeed.
+
+For a dependency chain, build the dependencies first and pass their debs to the next build:
+
+```sh
+ubucargo build ./rust-helper
+ubucargo build ./rust-app --test --extra-packages ./librust-helper*.deb
+```
+
+Each `--extra-packages` takes one or more paths relative to the invocation directory. The selected debs are available to APT for both build and test dependencies.
 
 ### `deps`
 

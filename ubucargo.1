@@ -6,6 +6,10 @@ ubucargo \- create and maintain Ubuntu packages for Rust crates
 .RI [ options ]
 .RI [ INPUT " [" VERSION ]]
 .br
+.B ubucargo build
+.RI [ PACKAGE-DIR ]
+.RI [ options ]
+.br
 .B ubucargo deps
 .RI [ options ]
 .RI [ INPUT " [" VERSION ]]
@@ -54,6 +58,23 @@ leaving all patches unapplied.
 Regenerating a released package creates a new
 .B UNRELEASED
 changelog entry; subsequent runs update that entry.
+.SS build
+Build a clean Debian source tree using sbuild's unshare backend.
+Select the package directory explicitly or run inside the package.
+Architecture-dependent and independent binary packages are written beside the
+source directory. The default target is the current Ubuntu development series.
+.TP
+.BI \-\-suite " SUITE"
+Set the build and test suite, for example noble, ubuntu:noble or debian:unstable.
+.TP
+.B \-\-test
+Run autopkgtest in an unshare testbed against the newly built binaries.
+.TP
+.BI \-\-extra-packages " DEB..."
+Supply local binary packages as build and test dependencies. The option accepts
+multiple files and can be repeated. Relative paths and shell globs are resolved
+from the invocation directory. Place the positional package directory before
+the list of debs.
 .SS deps
 Inspect archive candidates for the direct Rust library dependencies needed to
 build and install the selected package's binary packages and run applicable
@@ -87,7 +108,7 @@ Print general help or help for a subcommand with
 .B ubucargo help
 .RI [ COMMAND ].
 .SH INPUT AND VERSION SELECTION
-Both commands accept the following input selectors.
+The package and deps commands accept the following input selectors.
 Paths are relative to the working directory.
 .TP
 .BI crate: NAME
@@ -317,6 +338,8 @@ Each invocation refreshes the selected indexes and reuses unchanged data.
 .B 0
 Successful package generation or preparation, or every reported direct Rust dependency has
 a compatible candidate.
+Successful builds, including any requested tests, also exit 0.
+Skipped tests, flaky-only failures and packages without tests are accepted.
 Help and version requests also exit successfully.
 .TP
 .B 1
@@ -324,7 +347,7 @@ Dependency inspection completed with at least one incompatible, missing,
 or unknown dependency.
 .TP
 .B 2
-Command-line, generation, source-conflict, network, metadata, or other error.
+Command-line, build, test, generation, source-conflict, network, metadata, or other error.
 .SH EXAMPLES
 Create or update the latest serde package:
 .PP

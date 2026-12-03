@@ -173,6 +173,10 @@ fn export_overrides_and_replace_previous_export() {
     .unwrap();
     std::os::unix::fs::symlink("copyright", debian.join("copyright-link")).unwrap();
     let output = run_export(root, &["package", "--debcargo-conf", "repository"], 0);
+    assert!(
+        String::from_utf8_lossy(&output.stdout)
+            .ends_with("REALVER=1.2.0 ./update.sh example_crate\n")
+    );
     assert!(String::from_utf8_lossy(&output.stderr).contains("deletion of debian/watch"));
     let exported = root.join("repository/src/example-crate/debian");
     let control = fs::read_to_string(exported.join("control")).unwrap();
@@ -284,10 +288,14 @@ fn export_unpublished_package_with_semver_suffix() {
     fs::write(debian.join("patches/auto/generated.patch"), "generated\n").unwrap();
     fs::write(debian.join("patches/series"), "auto/generated.patch\n").unwrap();
     fs::write(debian.join("debcargo.toml"), "semver_suffix = true\n").unwrap();
-    run_export(
+    let output = run_export(
         &root.join("package/src"),
         &["--debcargo-conf", "../../repository"],
         0,
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stdout)
+            .ends_with("REALVER=1.2.0 ./update.sh example_crate 1\n")
     );
     let exported = root.join("repository/src/example-crate-1/debian");
     assert!(!exported.join("control").exists());
