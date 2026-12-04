@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use debian_control::lossless::control::Control;
-use toml_edit::{DocumentMut, value};
+use toml_edit::{Array, DocumentMut, value};
 
 use crate::{
     changelog::read_top_changelog,
@@ -165,6 +165,18 @@ pub fn run(args: PackageArgs, crates_io_api: &str) -> Result<()> {
     } else {
         (get_new_package_config()?, None)
     };
+    if existing.is_none()
+        && let Ok(name) = std::env::var("DEBFULLNAME")
+        && let Ok(email) = std::env::var("DEBEMAIL")
+    {
+        let name = name.trim();
+        let email = email.trim();
+        let mut document: DocumentMut = config.original_contents.parse()?;
+        if !document.contains_key("uploaders") && !name.is_empty() && !email.is_empty() {
+            document["uploaders"] = value(Array::from_iter([format!("{name} <{email}>")]));
+            config.original_contents = document.to_string();
+        }
+    }
     if let Some(local) = &config.resolved_crate_src_path {
         validate_separate_trees(local, &destination)?;
         if let Some(existing) = &existing

@@ -78,6 +78,8 @@ By default, Cargo installs `ubucargo` in `~/.cargo/bin`, so make sure that direc
 
 Ubucargo writes changelog entries with `dch` without reading devscripts configuration files. To set the name and email address in those entries, set `DEBFULLNAME` and `DEBEMAIL` in your environment, as described in [dch(1)](https://manpages.ubuntu.com/manpages/resolute/man1/dch.1.html).
 
+When creating a new package, `ubucargo package` also uses that identity as the default uploader in the [initial debcargo configuration](docs/package.md#initial-configuration).
+
 ## Typical workflow
 
 To prepare and build a package for the Ubuntu development series:

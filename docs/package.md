@@ -69,7 +69,11 @@ Output identifies the operation as `Create new package: <DIR>`, `Update existing
 
 ## Initial configuration
 
-`--config <PATH>` supplies the initial debcargo configuration for a new package from crates.io or a local Cargo input. Ubucargo adds `maintainer = "Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>"` when the field is absent, preserving an explicit value. The resulting configuration is used during generation and saved as `debian/debcargo.toml`; the supplied file stays untouched. This also applies to `--prepare-only`. See debcargo's [`debcargo.toml.example`](https://salsa.debian.org/rust-team/debcargo/-/blob/master/debcargo.toml.example) for the available settings. For example, save the following configuration as `bevy.toml` to enable prerelease dependency conversion:
+`--config <PATH>` supplies the initial debcargo configuration for a new package from crates.io or a local Cargo input. The maintainer defaults to `Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>`. When both `DEBFULLNAME` and `DEBEMAIL` have nonempty values, `uploaders` defaults to a one-entry list with that name and email address. Explicit values take precedence, including `uploaders = []`.
+
+Ubucargo uses the resulting configuration for generation and saves it separately as `debian/debcargo.toml`, including with `--prepare-only`. See debcargo's [`debcargo.toml.example`](https://salsa.debian.org/rust-team/debcargo/-/blob/master/debcargo.toml.example) for the available settings.
+
+For example, save the following configuration as `bevy.toml` to enable prerelease dependency conversion.
 
 ```toml
 allow_prerelease_deps = true
@@ -176,13 +180,7 @@ Ubucargo invokes debcargo's `package` command for the selected exact release. De
 
 When creating a package with full generation, ubucargo writes the generated source tree and Debian packaging to the destination directory, adds `debian/debcargo.toml`, and records generated-file fingerprints in `debian/ubucargo-state.json`. Primary files that match the generated output have no corresponding `.debcargo.hint` files.
 
-By default, the initial configuration for both crates.io and local crates includes:
-
-```toml
-maintainer = "Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>"
-```
-
-This setting gives debcargo the same maintainer for the first generation and subsequent runs, including the generated `debian/*` copyright attribution. A supplied `--config` uses this default when `maintainer` is absent and otherwise supplies its explicit value to debcargo. The generated control file then receives the Ubuntu maintainer adjustment described below. Existing configurations are retained; initializing a copy rebases any relative local-crate path to preserve its meaning.
+Debcargo uses the maintainer and uploaders from the saved configuration to generate `debian/control` and the `Files: debian/*` copyright attribution. Subsequent runs use the same configuration even when another developer runs the command.
 
 When updating an existing package, ubucargo preserves durable maintainer-owned state:
 
