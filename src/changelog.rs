@@ -76,6 +76,11 @@ pub fn prepare_export_changelog(
     let history = history.to_string();
     let mut version: debversion::Version = package.top_changelog.version.parse()?;
     version.debian_revision = Some("1".to_owned());
+    let change = if has_release {
+        concat!("Exported using ubucargo ", env!("CARGO_PKG_VERSION"), ".")
+    } else {
+        "Initial release."
+    };
     run_command(
         Command::new("dch")
             .args(["--no-conf", "--vendor", "Debian", "--create", "--changelog"])
@@ -91,10 +96,7 @@ pub fn prepare_export_changelog(
                 "--urgency",
                 "medium",
             ])
-            .arg(format!(
-                "Exported using ubucargo {}.",
-                env!("CARGO_PKG_VERSION")
-            )),
+            .arg(change),
         "dch",
     )?;
     let mut contents = fs::read_to_string(staged_path)?;
