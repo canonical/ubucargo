@@ -1,6 +1,6 @@
 [package]
 name = "ubucargo"
-version = "0.1.14-dev"
+version = "0.1.14"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/canonical/ubucargo"
