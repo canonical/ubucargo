@@ -8,6 +8,7 @@ description = "Create and maintain Ubuntu packages for Rust crates"
 
 [dependencies]
 anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 pathdiff = "0.2"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -19,6 +20,7 @@ toml_edit = "0.25"
 debian-changelog = { version = "0.2", default-features = false }
 debian-control = { version = "0.3.17", default-features = false, features = ["lossless"] }
 deb822-fast = "0.2"
+deb822-lossless = { version = "0.5.21", default-features = false }
 debversion = "0.5"
 indoc = "2"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls", "system-proxy"] }

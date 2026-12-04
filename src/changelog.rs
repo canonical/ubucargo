@@ -3,6 +3,7 @@
 use std::{fs, path::Path, process::Command};
 
 use anyhow::{Context, Result, bail};
+use chrono::{DateTime, Datelike};
 
 use crate::{
     generate::GenerationMode,
@@ -53,24 +54,25 @@ pub fn validate_top_changelog(
 }
 
 /// Creates the initial Debian entry above published Ubuntu history for the current upstream.
+/// Returns the Debian export year when the Ubuntu changelog contains a released entry.
 pub fn prepare_export_changelog(
     package: &ExistingPackage,
     source_name: &str,
     staged_path: &Path,
-) -> Result<()> {
+) -> Result<Option<i32>> {
     let mut history = ChangeLog::read_path(package.root.join("debian/changelog"))?;
-    loop {
+    let has_release = loop {
         let Some(entry) = history.iter().next() else {
-            break;
+            break false;
         };
         let distributions = entry
             .distributions()
             .context("changelog entry has no distribution")?;
         if distributions != ["UNRELEASED"] {
-            break;
+            break true;
         }
         history.pop_first();
-    }
+    };
     let history = history.to_string();
     let mut version: debversion::Version = package.top_changelog.version.parse()?;
     version.debian_revision = Some("1".to_owned());
@@ -96,11 +98,27 @@ pub fn prepare_export_changelog(
         "dch",
     )?;
     let mut contents = fs::read_to_string(staged_path)?;
+    let export_year = if has_release {
+        let changelog = contents.parse::<ChangeLog>()?;
+        let timestamp = changelog
+            .iter()
+            .next()
+            .and_then(|entry| entry.timestamp())
+            .context("exported changelog has no timestamp")?;
+        Some(
+            DateTime::parse_from_rfc2822(&timestamp)
+                .context("parse exported changelog timestamp")?
+                .year(),
+        )
+    } else {
+        None
+    };
     if !history.is_empty() {
         contents.push('\n');
         contents.push_str(&history);
     }
-    fs::write(staged_path, contents).context("write exported changelog")
+    fs::write(staged_path, contents).context("write exported changelog")?;
+    Ok(export_year)
 }
 
 /// Prepares the resolved package's changelog with `dch`, then normalizes its top entry.

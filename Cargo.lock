@@ -1563,8 +1563,10 @@ name = "ubucargo"
 version = "0.1.14-dev"
 dependencies = [
  "anyhow",
+ "chrono",
  "clap",
  "deb822-fast",
+ "deb822-lossless",
  "debian-changelog",
  "debian-control",
  "debversion",

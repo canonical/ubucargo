@@ -3,10 +3,12 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result, bail};
+use deb822_lossless::Deb822;
 use debian_control::lossless::control::Control;
 use toml_edit::{DocumentMut, value};
 
@@ -23,6 +25,7 @@ use crate::{
         filter_maintainer_patch_series,
         tree::{TreeNode, build_tree_plan, scan_tree},
     },
+    util::write_file,
 };
 
 /// Exports one local source package into an existing debcargo-conf tree.
@@ -209,7 +212,15 @@ fn write_export_overlay(
             fs::write(&series_path, series)?;
         }
     }
-    prepare_export_changelog(package, source_name, &exported_debian.join("changelog"))?;
+    let release_export_year =
+        prepare_export_changelog(package, source_name, &exported_debian.join("changelog"))?;
+    if matches!(tree.get(Path::new("copyright")), Some(TreeNode::File(_))) {
+        restore_debian_copyright(
+            &exported_debian.join("copyright"),
+            get_debian_maintainer(&document),
+            release_export_year,
+        )?;
+    }
 
     // Remove empty directories (standing from children and working outward to parents).
     // They can't be represented in debcargo-conf's git repository anyway, and it helps
@@ -225,6 +236,103 @@ fn write_export_overlay(
     Ok(())
 }
 
+/// Returns the maintainer debcargo will use with the exported configuration.
+fn get_debian_maintainer(document: &DocumentMut) -> &str {
+    document
+        .get("maintainer")
+        .and_then(|item| item.as_str())
+        .unwrap_or("Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>")
+}
+
+/// Matches an entire holder notice, optionally preceded by years or year ranges.
+fn matches_copyright_holder(notice: &str, holder: &str) -> bool {
+    notice.trim_end().strip_suffix(holder).is_some_and(|years| {
+        years
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, ' ' | '\t' | ',' | '-'))
+    })
+}
+
+/// Updates the exported packaging attribution, retaining the Ubuntu credit for released packages.
+fn restore_debian_copyright(
+    path: &Path,
+    maintainer: &str,
+    release_export_year: Option<i32>,
+) -> Result<()> {
+    let bytes = fs::read(path).context("read exported debian/copyright")?;
+    let Ok(contents) = String::from_utf8(bytes) else {
+        return Ok(());
+    };
+    let Ok(document) = contents.parse::<Deb822>() else {
+        return Ok(()); // Free-form copyright files can also be exported.
+    };
+    let mut exported = String::new();
+    let mut copied = 0;
+    for paragraph in document.paragraphs() {
+        if paragraph.get("Files").as_deref().map(str::trim) != Some("debian/*") {
+            continue;
+        }
+        let Some(copyright) = paragraph.get_entry("Copyright") else {
+            continue;
+        };
+        let ranges = copyright.value_line_ranges();
+        let mut notices = Vec::new();
+        for &range in &ranges {
+            notices.push(contents[range].to_owned());
+        }
+        if !notices
+            .iter()
+            .any(|line| matches_copyright_holder(line, UBUNTU_MAINTAINER))
+        {
+            continue;
+        }
+        if let Some(year) = release_export_year {
+            if let Some(index) = notices
+                .iter()
+                .position(|line| matches_copyright_holder(line, maintainer))
+            {
+                if index == 0 {
+                    continue;
+                }
+                notices[..=index].rotate_right(1);
+            } else {
+                let first = usize::from(ranges[0].start());
+                let prefix = contents[..first].rsplit('\n').next().unwrap();
+                let indent = if prefix.trim().is_empty() {
+                    prefix
+                } else {
+                    " "
+                };
+                let newline = if contents[copyright.text_range()].contains("\r\n") {
+                    "\r\n"
+                } else {
+                    "\n"
+                };
+                notices[0].insert_str(0, &format!("{year} {maintainer}{newline}{indent}"));
+            }
+        } else {
+            for notice in &mut notices {
+                if matches_copyright_holder(notice, UBUNTU_MAINTAINER) {
+                    *notice = notice.replace(UBUNTU_MAINTAINER, maintainer);
+                }
+            }
+        }
+        // Copy the original field layout, including comments between holder lines.
+        for (range, notice) in ranges.into_iter().zip(notices) {
+            exported.push_str(&contents[copied..usize::from(range.start())]);
+            exported.push_str(&notice);
+            copied = usize::from(range.end());
+        }
+    }
+    if copied > 0 {
+        exported.push_str(&contents[copied..]);
+        let mode = fs::metadata(path)?.permissions().mode();
+        write_file(path, exported.as_bytes(), Some(mode))
+            .context("write exported debian/copyright")?;
+    }
+    Ok(())
+}
+
 /// Restores Debian maintainer and repository fields while preserving other control overrides.
 fn restore_debian_control(
     path: &Path,
@@ -235,12 +343,7 @@ fn restore_debian_control(
     let mut source = control
         .source()
         .context("exported control has no source paragraph")?;
-    source.set_maintainer(
-        document
-            .get("maintainer")
-            .and_then(|item| item.as_str())
-            .unwrap_or("Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>"),
-    );
+    source.set_maintainer(get_debian_maintainer(document));
     source.as_mut_deb822().remove("XSBC-Original-Maintainer");
     source.as_mut_deb822().remove("Original-Maintainer");
     let source_config = document.get("source");
