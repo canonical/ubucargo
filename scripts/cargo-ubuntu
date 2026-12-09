@@ -1,0 +1,13 @@
+#!/bin/sh
+
+set -eu
+
+error_expected_cargo_subcommand() {
+    echo "error: cargo-ubuntu must be called as \`cargo ubuntu [...]\`" >&2
+    exit 1
+}
+
+[ "${CARGO:-}" ] && [ "${1:-}" = "ubuntu" ] || error_expected_cargo_subcommand
+
+shift # shift away "ubuntu" argument
+exec ubucargo "$@"
