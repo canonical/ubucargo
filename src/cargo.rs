@@ -1,6 +1,7 @@
 //! Reads Cargo package identities.
 
 use std::{
+    env,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -40,11 +41,15 @@ pub fn validate_crate_name(crate_name: &str) -> Result<()> {
     Ok(())
 }
 
+fn cargo_command() -> Command {
+    Command::new(env::var_os("CARGO").unwrap_or("cargo".into()))
+}
+
 /// Uses Cargo to identify the package defined by the root manifest.
 pub fn read_root_package(root: &Path) -> Result<MetadataPackage> {
     let manifest = root.join("Cargo.toml").canonicalize()?;
     let output = run_command(
-        Command::new("cargo")
+        cargo_command()
             .args([
                 "metadata",
                 "--offline",
