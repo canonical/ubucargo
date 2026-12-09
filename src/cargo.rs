@@ -1,31 +1,19 @@
 //! Reads Cargo package identities.
 
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use cargo_metadata::{Metadata, MetadataCommand};
 
 use crate::util::run_command;
 
-/// Relevant package records returned by `cargo metadata`.
-#[derive(Deserialize)]
-struct Metadata {
-    /// Cargo packages contained in the workspace.
-    packages: Vec<MetadataPackage>,
-}
-
 /// Cargo package identity.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct MetadataPackage {
     /// Cargo package name.
     pub name: String,
     /// Exact Cargo package version.
     pub version: String,
-    /// Manifest used to distinguish the root package from workspace members.
-    manifest_path: PathBuf,
 }
 
 /// Checks that a crate name uses the ASCII characters accepted for registry lookups.
@@ -44,16 +32,11 @@ pub fn validate_crate_name(crate_name: &str) -> Result<()> {
 pub fn read_root_package(root: &Path) -> Result<MetadataPackage> {
     let manifest = root.join("Cargo.toml").canonicalize()?;
     let output = run_command(
-        Command::new("cargo")
-            .args([
-                "metadata",
-                "--offline",
-                "--no-deps",
-                "--format-version",
-                "1",
-                "--manifest-path",
-            ])
-            .arg(&manifest),
+        &mut MetadataCommand::new()
+            .manifest_path(&manifest)
+            .no_deps()
+            .other_options(["--offline".to_owned()])
+            .cargo_command(),
         "cargo metadata",
     )?;
     let metadata: Metadata = serde_json::from_slice(&output.stdout)?;
@@ -63,7 +46,10 @@ pub fn read_root_package(root: &Path) -> Result<MetadataPackage> {
             .canonicalize()
             .is_ok_and(|path| path == manifest)
         {
-            return Ok(package);
+            return Ok(MetadataPackage {
+                name: package.name.into_inner(),
+                version: package.version.to_string(),
+            });
         }
     }
     bail!("{} does not contain a root [package]", manifest.display())
@@ -91,6 +77,5 @@ pub fn read_package_identity(root: &Path) -> Result<MetadataPackage> {
     Ok(MetadataPackage {
         name: name.to_owned(),
         version: version.to_owned(),
-        manifest_path,
     })
 }
