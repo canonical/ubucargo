@@ -10,7 +10,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use deb822_lossless::Deb822;
 use debian_control::lossless::control::Control;
-use toml_edit::{DocumentMut, value};
+use toml_edit::{Array, DocumentMut, value};
 
 use crate::{
     cargo::validate_crate_name,
@@ -186,6 +186,20 @@ fn write_export_overlay(
 
     if document.get("maintainer").and_then(|item| item.as_str()) == Some(UBUNTU_MAINTAINER) {
         document.remove("maintainer");
+    }
+    // Credit the exporter as the Debian uploader, matching the identity `dch` uses for the
+    // exported changelog entry. An explicit setting, including an empty list, is retained.
+    if !document.contains_key("uploaders")
+        && let Ok(name) = std::env::var("DEBFULLNAME")
+        && let Ok(email) = std::env::var("DEBEMAIL")
+        && !name.trim().is_empty()
+        && !email.trim().is_empty()
+    {
+        document["uploaders"] = value(Array::from_iter([format!(
+            "{} <{}>",
+            name.trim(),
+            email.trim()
+        )]));
     }
     document["overlay"] = value(".");
     fs::write(exported_debian.join("debcargo.toml"), document.to_string())?;

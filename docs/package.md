@@ -69,7 +69,7 @@ Output identifies the operation as `Create new package: <DIR>`, `Update existing
 
 ## Initial configuration
 
-`--config <PATH>` supplies the initial debcargo configuration for a new package from crates.io or a local Cargo input. The maintainer defaults to `Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>`. When both `DEBFULLNAME` and `DEBEMAIL` have nonempty values, `uploaders` defaults to a one-entry list with that name and email address. Explicit values take precedence, including `uploaders = []`.
+`--config <PATH>` supplies the initial debcargo configuration for a new package from crates.io or a local Cargo input. The maintainer defaults to `Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>`, and `uploaders` is unset, following the usual convention for packages originating in Ubuntu. Explicit values take precedence. [`debian-export`](debian-export.md) adds a default uploader when exporting to debcargo-conf.
 
 Ubucargo uses the resulting configuration for generation and saves it separately as `debian/debcargo.toml`, including with `--prepare-only`. See debcargo's [`debcargo.toml.example`](https://salsa.debian.org/rust-team/debcargo/-/blob/master/debcargo.toml.example) for the available settings.
 

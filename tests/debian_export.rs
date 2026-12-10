@@ -222,6 +222,7 @@ fn export_overrides_and_replace_previous_export() {
     assert!(config.contains("# Maintained configuration"));
     assert!(config.contains("overlay = \".\""));
     assert!(!config.contains("maintainer ="));
+    assert!(config.contains("uploaders = [\"Debian Maintainer <debian@example.com>\"]"));
 
     fs::write(exported.join("stale"), "previous edit").unwrap();
     let output = run_export(root, &["package", "--debcargo-conf", "repository"], 2);
@@ -287,7 +288,11 @@ fn export_unpublished_package_with_semver_suffix() {
     fs::write(debian.join("source/format"), "3.0 (quilt)\n").unwrap();
     fs::write(debian.join("patches/auto/generated.patch"), "generated\n").unwrap();
     fs::write(debian.join("patches/series"), "auto/generated.patch\n").unwrap();
-    fs::write(debian.join("debcargo.toml"), "semver_suffix = true\n").unwrap();
+    fs::write(
+        debian.join("debcargo.toml"),
+        "semver_suffix = true\nuploaders = []\n",
+    )
+    .unwrap();
     let output = run_export(
         &root.join("package/src"),
         &["--debcargo-conf", "../../repository"],
@@ -314,4 +319,6 @@ fn export_unpublished_package_with_semver_suffix() {
     assert_eq!(changelog.matches("urgency=").count(), 1);
     assert!(changelog.contains("  * Initial release.\n"));
     assert!(!changelog.contains("Exported using ubucargo"));
+    let config = fs::read_to_string(exported.join("debcargo.toml")).unwrap();
+    assert!(config.contains("uploaders = []\n"));
 }

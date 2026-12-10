@@ -83,7 +83,11 @@ fn create_and_upgrade_package() {
     );
     let initial_orig = packages.join("rust-example_1.0.0+local.orig.tar.gz");
     let initial_bytes = fs::read(&initial_orig).unwrap();
-    assert!(package.join("debian/debcargo.toml").is_file());
+    assert!(
+        !fs::read_to_string(package.join("debian/debcargo.toml"))
+            .unwrap()
+            .contains("uploaders")
+    );
     assert!(package.join("debian/ubucargo-state.json").is_file());
     assert_eq!(
         fs::read_to_string(package.join("debian/source/format")).unwrap(),
