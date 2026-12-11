@@ -41,7 +41,7 @@ Ubuntu Archive, Debian archive, and PPA selectors fully specify the input locati
 
 For Ubuntu Archive inputs, `<SUITE>` is either a base series or a series with a pocket suffix. A bare `resolute` considers release, updates, and security in `main` and `universe`. `resolute-updates`, `resolute-security`, `resolute-proposed`, and `resolute-backports` each select only that pocket. An explicit Debian version must exist in the selected source indexes; otherwise the highest Debian version wins, with deterministic location ordering for ties.
 
-For Debian inputs, `<SUITE>` selects exactly that suite from `https://deb.debian.org/debian` in `main`, for example `unstable`, `sid`, `testing`, or `trixie`. Version selection uses the same Debian ordering and deterministic ties as Ubuntu Archive inputs. Regeneration prepares the selected Debian packaging for Ubuntu, including the Ubuntu maintainer adjustment and changelog conventions described below.
+For Debian inputs, `<SUITE>` selects exactly that suite from `https://deb.debian.org/debian` in `main`, for example `unstable`, `sid`, `testing`, or `trixie`. Version selection uses the same Debian ordering and deterministic ties as Ubuntu Archive inputs. Regeneration prepares the selected Debian packaging for Ubuntu, including the Ubuntu maintainer adjustment and the changelog rules described below.
 
 For crates.io inputs, both commands query the crates.io metadata API to resolve the canonical published name, treating hyphens, underscores, and case as equivalent. For example, `serde-json` resolves to `serde_json`. `--crates-io-api <URL>` overrides the metadata API base URL, which defaults to `https://crates.io/api/v1`.
 
@@ -194,16 +194,18 @@ The selected crate source, orig tarball, automatic patches, and generated packag
 
 ### Changelog
 
-The changelog remains primarily maintainer-owned, but each regeneration of a released package starts a new `UNRELEASED` entry, even when the rest of the package is unchanged. Subsequent runs update that entry. Ubucargo updates the version number using `dch --vendor Ubuntu`:
+The changelog remains primarily maintainer-owned. Ubucargo edits only an `UNRELEASED` top entry, and starts a new entry only for a new package, a new upstream version, or a source rename. Ubucargo updates the version number using `dch --vendor Ubuntu`:
 
 - a new package starts at `<upstream>-0ubuntu1`;
-- a released top entry for the same upstream version is advanced with `dch --increment`, creating a new top entry;
+- a released top entry for the same upstream version is left unchanged;
 - a released top entry for a different upstream version gets a new `<upstream>-0ubuntu1` entry;
 - an `UNRELEASED` top entry for the same upstream version is retained, with ubucargo's generated changelog item added or updated in that entry;
 - an `UNRELEASED` top entry for a different upstream version is retained and changed to `<upstream>-0ubuntu1`; and
 - `dch` handles existing Ubuntu revision forms such as `ubuntuN`, stable-update suffixes, rebuilds, and other derivative revisions.
 
-A change to the Debian source name follows the same rules: a released top entry is preserved and a new entry is created under the new name; an `UNRELEASED` top entry is renamed in place, retaining the maintainer's change notes and its Debian version when the upstream version is unchanged. A different upstream version starts at `<upstream>-0ubuntu1`. A rename item records both source names, and earlier entries retain their original names and contents.
+Any distribution other than `UNRELEASED` counts as released. Leaving a released entry unchanged lets maintainers iterate on it, for example while testing uploads in a PPA, without accumulating new entries. When the regenerated package differs from the existing one under a released entry, `package` warns that the entry was left unchanged. If that version was already uploaded, run `dch -i` to start a new entry and then rerun `ubucargo package`. The same applies to packages from Ubuntu, Debian, and PPA inputs: to prepare a new Ubuntu revision of the same upstream release, start its entry with `dch -i`.
+
+A change to the Debian source name starts a new entry even for the same upstream version: a released top entry is preserved and a new entry is created under the new name with `dch --increment`; an `UNRELEASED` top entry is renamed in place, retaining the maintainer's change notes and its Debian version when the upstream version is unchanged. A different upstream version starts at `<upstream>-0ubuntu1`. A rename item records both source names, and earlier entries retain their original names and contents.
 
 Ubucargo adds a provenance item recording the crate release and both tool versions:
 

@@ -55,9 +55,14 @@ Use
 to prepare the source and automatic patches for maintainer patch porting,
 leaving all patches unapplied.
 .PP
-Regenerating a released package creates a new
+Ubucargo edits only an
 .B UNRELEASED
-changelog entry; subsequent runs update that entry.
+top changelog entry.
+It starts a new entry for a new upstream version or source rename,
+and otherwise leaves a released entry unchanged;
+run
+.B dch \-i
+to start one yourself.
 .SS build
 Build a clean Debian source tree using sbuild's unshare backend.
 Select the package directory explicitly or run inside the package.

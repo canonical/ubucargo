@@ -124,6 +124,7 @@ pub fn prepare_export_changelog(
 }
 
 /// Prepares the resolved package's changelog with `dch`, then normalizes its top entry.
+/// A released top entry for the same source and upstream version is left unchanged.
 pub fn prepare_changelog(
     package: &ResolvedPackage,
     staged_path: &Path,
@@ -133,6 +134,16 @@ pub fn prepare_changelog(
         let old_path = existing.root.join("debian/changelog");
         fs::copy(&old_path, staged_path)
             .with_context(|| format!("copy {} to {}", old_path.display(), staged_path.display()))?;
+        let old = &existing.top_changelog;
+        if old.distribution != "UNRELEASED"
+            && old.source == package.source_name
+            && old.upstream == package.upstream
+        {
+            // The maintainer may still be iterating on this entry, e.g. in a PPA; they start
+            // a new entry themselves when needed. New upstream versions and source renames
+            // still start a new entry below.
+            return Ok(());
+        }
     }
     let mut command = Command::new("dch");
     command
@@ -167,6 +178,7 @@ pub fn prepare_changelog(
                 .arg(&initial_version);
         }
         Some(old) if old.upstream == upstream => {
+            // A released entry reaches this point only when the source is being renamed.
             command.arg(if old.distribution == "UNRELEASED" {
                 "--append"
             } else {

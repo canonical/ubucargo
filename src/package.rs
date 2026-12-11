@@ -258,6 +258,20 @@ pub fn run(args: PackageArgs, crates_io_api: &str) -> Result<()> {
                 }
             }
         }
+        let packaging_changed = match &plan.packaging {
+            PackagingPlan::Generated(packaging) => packaging.has_changes(),
+            PackagingPlan::Prepared(packaging) => packaging.has_changes(),
+        };
+        let top = &resolved.existing.as_ref().unwrap().top_changelog;
+        if top.distribution != "UNRELEASED"
+            && plan.changelog.is_none()
+            && (plan.orig.is_some() || plan.source.has_changes() || packaging_changed)
+        {
+            eprintln!(
+                "warning: left released changelog entry {} ({}) unchanged; if this version was already uploaded, run `dch -i` and rerun `ubucargo package`",
+                top.version, top.distribution
+            );
+        }
         plan.apply()?;
     } else {
         create_new(&destination, &resolved.config, &generated)?;

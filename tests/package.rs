@@ -108,6 +108,25 @@ fn create_and_upgrade_package() {
 
     let released = changelog.replacen("UNRELEASED", "noble", 1);
     fs::write(&changelog_path, &released).unwrap();
+    // Regenerating the released upstream version leaves the changelog to the maintainer.
+    let output = run_package(root, &["pkg:packages/rust-example"], 0);
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("released changelog entry"));
+    assert_eq!(fs::read_to_string(&changelog_path).unwrap(), released);
+    let config_path = package.join("debian/debcargo.toml");
+    let mut config = fs::read_to_string(&config_path).unwrap();
+    config.push_str("\n[source]\nsection = \"devel\"\n");
+    fs::write(&config_path, config).unwrap();
+    let output = run_package(root, &["pkg:packages/rust-example"], 0);
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("warning: left released changelog entry 1.0.0+local-0ubuntu1 (noble)")
+    );
+    assert!(
+        fs::read_to_string(&control_path)
+            .unwrap()
+            .contains("Section: devel\n")
+    );
+    assert_eq!(fs::read_to_string(&changelog_path).unwrap(), released);
     write_crate_manifest(root, "1.0.1");
     run_package(root, &["pkg:packages/rust-example"], 0);
     let upgraded_orig = packages.join("rust-example_1.0.1+local.orig.tar.gz");
@@ -125,7 +144,6 @@ fn create_and_upgrade_package() {
     run_package(root, &["pkg:packages/rust-example"], 0);
     assert_eq!(fs::read_to_string(&changelog_path).unwrap(), upgraded);
 
-    let config_path = package.join("debian/debcargo.toml");
     let config = fs::read_to_string(&config_path).unwrap();
     let updated = "/// Updated value.\npub const VALUE: u8 = 2;\n";
     fs::write(root.join("crate/src/lib.rs"), updated).unwrap();

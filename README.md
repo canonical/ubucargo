@@ -118,7 +118,7 @@ ubucargo package [<INPUT> [<VERSION>]] [--package-dir <DIR>] \
 - Run `ubucargo package local:<PATH> --package-dir <DIR>` to create or update a package from a local crate that is not on crates.io. The two directories must be separate and non-nested. [Local builds](docs/package.md#local-builds) use a fixed `+local` version suffix and replace their local orig as the source changes.
 - Use `--config <PATH>` to supply the initial `debcargo.toml` when creating a new package.
 - Use `--prepare-only` to prepare the upstream source tree without generating packaging. It is useful when switching to a new upstream version, where full package generation could fail due to the existing quilt patches not applying cleanly.
-- Regenerating a released package creates a new `UNRELEASED` changelog entry; subsequent runs update that entry.
+- Ubucargo edits only an `UNRELEASED` top changelog entry. It starts a new entry for a new upstream version or source rename, and otherwise leaves a released entry unchanged; run `dch -i` to start one yourself.
 - `package` exits 0 on success and 2 on errors.
 
 ```sh
